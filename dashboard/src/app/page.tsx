@@ -111,7 +111,7 @@ const JOURNEY: { tag: string; title: string; text: string; result: string; icon:
     result: "8.5% lower cost than the best rule on normal days; ties in crises" },
   { tag: "Version 3", title: "Practise the crises too", icon: "flag", tone: "win",
     text: "Kept training on varied days: demand surges, staff shortages, bed loss.",
-    result: "Beats the best rule on normal days (−5.1%) and in staff shortages (−5.3%); no significant loss anywhere" },
+    result: "Beats the best rule on normal days (−5.1%, and −7.4% when repeated with new patients); gains in crises are less consistent" },
 ];
 
 export default function Overview() {
@@ -309,9 +309,10 @@ export default function Overview() {
           <Reveal delay={0}><div className="card lift finding">
             <span className="big" style={{ color: "var(--series-1)" }}><CountUp value={winPct} digits={1} suffix="%" /> lower</span>
             <h3>Beats the best hand-tuned rule</h3>
-            <p>Significantly lower cost than the balance-the-wards rule on normal days and in staff shortages. Never significantly worse.</p>
-            <TechDetails><p>Crisis-trained v3, tested once on 50 never-used runs per situation: situation 1 −5.1% (Holm p = 0.024), situation 3 −5.3% (p = 0.0005),
-              situations 2, 4 and 5 within the uncertainty. v2 won on normal days (−8.5%); v1 tied the rule ({Number.isFinite(vsLB) ? `${vsLB > 0 ? "+" : ""}${vsLB.toFixed(1)}%` : "–"} on average).</p></TechDetails>
+            <p>Significantly lower cost than the balance-the-wards rule on normal days, in two separate tests with different patients. Gains in crises are smaller and less consistent.</p>
+            <TechDetails><p>Crisis-trained v3, first test, 50 never-used runs per situation: situation 1 −5.1% (Holm p = 0.024), situation 3 −5.3% (p = 0.0005),
+              situations 2, 4 and 5 within the uncertainty. Repeat on 50 new runs: situation 1 −7.4% and situation 2 −5.1% (both p = 0.0025), situation 3 −2.9% (not significant).
+              The gain depends on the model&apos;s assumptions: if a wrong-ward stay is 25% longer instead of 10%, it disappears, and v3 costs 8.0% more than the rule in situation 4. v2 won on normal days (−8.5%); v1 tied the rule ({Number.isFinite(vsLB) ? `${vsLB > 0 ? "+" : ""}${vsLB.toFixed(1)}%` : "–"} on average).</p></TechDetails>
           </div></Reveal>
           <Reveal delay={120}><div className="card lift finding">
             <span className="big" style={{ color: "var(--status-good)" }}><CountUp value={Math.abs(vsPri)} digits={1} suffix="%" /> lower</span>

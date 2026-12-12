@@ -612,8 +612,13 @@ export default function ExperimentsPage() {
                   sig: c.significant_holm,
                 }))} unit="%" height={260} />
                 <Takeaway tone="good">
-                  <b>Two clear wins, no losses:</b> 5.1% lower cost than the best hand-tuned rule on a normal day and 5.3% lower in a staff shortage,
-                  both statistically certain after correcting for multiple tests. In the other three situations the gap is within the uncertainty.
+                  <b>In this test:</b> 5.1% lower cost than the best hand-tuned rule on a normal day and 5.3% lower in a staff shortage,
+                  both statistically significant after correcting for multiple tests. In the other three situations the gap is within the uncertainty.
+                </Takeaway>
+                <Takeaway tone="warn">
+                  <b>Only the normal-day gain repeated.</b> On 50 new runs per situation it was 7.4% (significant), but the staff-shortage gain
+                  shrank to 2.9% (not significant). The gain also depends on the model&apos;s assumptions: if a wrong-ward stay is 25% longer instead of 10%,
+                  it disappears, and the agent costs 8.0% more than the rule when beds are lost.
                 </Takeaway>
                 <Takeaway tone="warn">
                   v3 practised on crisis days, so its crisis results show a crisis-trained agent, not an untrained one generalising. Version 2,

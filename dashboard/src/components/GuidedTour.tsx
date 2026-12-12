@@ -26,7 +26,7 @@ const STEPS: Step[] = [
   { page: "/experiments/", selector: "#overall", title: "The study",
     text: "Six decision-makers, a normal day and four crises, 50 sealed test runs each. Lower cost is better." },
   { page: "/experiments/", selector: "#beat", title: "The headline",
-    text: "The latest agent has a significantly lower cost than the best hand-tuned rule on normal days and in staff shortages, and is never significantly worse." },
+    text: "The latest agent has a significantly lower cost than the best hand-tuned rule on normal days, confirmed on two separate sets of patients. Gains in crises are smaller and less consistent." },
   { page: "/experiments/", selector: "#trust", title: "Check it yourself",
     text: "Any of the 1,500 test runs can be re-run live on the server; the result matches the published number to every digit." },
 ];
