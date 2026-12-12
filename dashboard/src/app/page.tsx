@@ -124,7 +124,7 @@ export default function Overview() {
   }, []);
 
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
-  const winA = (data?.v3_test ?? data?.beat_rule)?.primary_vs_load_balancing.find((c) => c.scenario === "C") ?? data?.beat_rule?.primary_vs_load_balancing.find((c) => c.scenario === "A");
+  const winA = (data?.v3_test ?? data?.beat_rule)?.primary_vs_load_balancing.find((c) => c.scenario === "A");
   const winPct = winA ? (100 * -winA.diff_mean) / winA.baseline_mean : NaN;
   const vsLB = avg(data?.J_comparisons?.filter((c) => c.baseline === "load_balancing").map((c) => c.rel_diff_pct) ?? []);
   const vsPri = avg(data?.J_comparisons?.filter((c) => c.baseline === "priority").map((c) => c.rel_diff_pct) ?? []);
