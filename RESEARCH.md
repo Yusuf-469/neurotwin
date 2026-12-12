@@ -1,6 +1,6 @@
 # NeuroTwin V2 - Research Specification
 
-**Version:** 2.10 (2026-10-28). See [Changelog](#changelog) at the end for every change from v1 and its justification.
+**Version:** 2.12 (2026-12-13). See [Changelog](#changelog) at the end for every change from v1 and its justification.
 
 ## 1. Research Problem
 
@@ -775,6 +775,91 @@ ensemble. Training seeds only.
 five baselines, Stage 6 analysis. Primary: selected agent vs Load-Balancing per scenario, Holm over 5. Reported as it
 comes out; a tie or loss is reported as such.
 
+## 6.28 Interpretability, reproduction and descriptive analyses of the final agent (NOT pre-registered; added 2026-10-31)
+
+**Status, stated plainly:** everything in this section was designed and run **after** the §6.26 and §6.27 results
+were known. None of it is a hypothesis test, none of it is a performance claim, and none of it touched a sealed
+block (VALIDATION, TEST, FRESH_TEST, FRESH_TEST_2 or CRN_INDEPENDENT). It exists to make the final agent
+inspectable and the published numbers checkable. Every output is a simulation result.
+
+**1. Decision-level attribution** (`neurotwin/rl/introspect.py`, tests in `tests/test_insight.py`).
+For one recorded decision of the five-network vote, integrated gradients (Sundararajan et al., 2017) are
+computed for the *logit margin* between the chosen move and the runner-up, averaged over the networks.
+- Why the margin: the agents are often near-certain (probability above 0.99), where the softmax is flat and
+  gradients of the probability vanish; the margin also answers "why this move rather than the next-best one?".
+- Baseline: the mean of the networks' frozen observation-normaliser means (the "average training situation").
+  48 midpoint steps; the sum of attributions must equal the margin difference, and the completeness error is
+  returned with every result (below 0.01 in the examples checked; unit tests bound it).
+- What it shows: which of the 21 inputs the network responded to, relative to that baseline. It is a local,
+  linearised account, **not** a causal explanation, and it says nothing about whether the decision was good.
+- Reference rule: for the same state, Load-Balancing is asked what it would do. Rules are stateless; a test
+  checks that wrapping an agent in the recorder leaves every decision and the run's outcome unchanged.
+- Critic value deliberately **not** reported. Rewards are never positive (reward = -cost x 0.1), yet the critics
+  predicted positive values in 24% (v3), 24% (v2) and 14% (v1, single agent) of 99-106 states sampled every tenth decision
+  over a 28-day run (scenario A, seed 3; an informal check, not a stored script). PPO only needs the critic to
+  rank states, so its absolute level is not a calibrated forecast of future cost.
+
+**2. Reproduction of sealed results** (`POST /api/reproduce`, `tests/test_api.py`). Any of the 1,500 episodes of
+the §6.27 final test is re-simulated with the study's own episode function (`experiments.evaluate.run_job`, same
+arguments as `experiments/v3.py`) and compared with `docs/data/v3/episodes.csv` by exact floating-point equality
+on four metrics. Observed: 5 of 5 episodes identical on the development machine (Windows) and 8 of 8 identical
+on the Linux container that hosts the demo, although the stored values were produced on Windows (v3 agent in all
+five situations; Load-Balancing, Priority and the MIP in one situation each). Determinism given the seed is the
+design; identical results across platforms hold for these 13 runs and library versions, not as a general
+guarantee. A difference, if it ever occurs, is reported as a difference.
+
+**3. Map of what the agent learned** (`neurotwin/experiments/policy_map.py`, `docs/data/v3/policy_map.json`).
+The v3 five-network vote was run on seeds 90,000-90,003 (TRAIN range, asserted in code) in all five situations.
+41,188 decisions offered at least two valid moves; 3,000 were sampled at random (seed 7). Each is placed by the
+first two principal components (PCA via SVD) of the 64 activations of the last hidden layer of network 0.
+- PC1 explains 38.3% of the variance, PC2 14.8%. PC1 correlates most with "less urgent patients waiting" (0.72),
+  "patients waiting for a ward bed" (0.70), surgical occupancy (0.64) and medical occupancy (0.57); the axis is
+  oriented so that crowding increases to the right (PCA signs are arbitrary).
+- Mean PC1 by chosen move: HOLD 2.23, step-down 1.00, escalate 0.76, ICU admission -0.31, priority admission -0.53,
+  off-service placement -1.84. So the network's internal picture separates crowded from uncrowded situations and
+  its "hold" choices lie on the crowded side. In 2,335 of the 3,000 sampled decisions (78%) the move equals what
+  Load-Balancing would have done.
+- Caveats: positions come from network 0 while move labels come from the five-network vote; the seeds are in the
+  training range, so these are situations like those the agent trained on, not a generalisation test; PCA of
+  one layer is one possible view. No test statistic is computed and no performance claim follows.
+
+**4. Training curves** (`neurotwin/experiments/training_curves.py`, `docs/data/training_curves.json`). The
+existing training logs of v1, v2 and v3 (five agents each, 3M steps) are condensed to 150 points: median and
+range over agents of policy entropy, critic explained variance, and training reward (smoothed over about 200,000
+steps because training days differ a lot in difficulty). Training reward uses sampled actions and random starting
+states, and v3 trained on harder randomised days, so it is **not** comparable across generations and is not test
+performance. Observations: v1 entropy falls from 1.15 to 0.38 (from near-random to decisive); v2 starts at 0.17
+(a copy of a deterministic rule) and ends at 0.22; v3 goes from 0.50 to 0.39. Mid-training network snapshots
+were not kept, so this replays curves, not behaviour.
+
+**5. Possible futures from a live state** (`neurotwin/whatif/fan.py`, `tests/test_fan.py`). The §6.21 what-if
+branching, applied to the state of a running session: 16 futures on the dashboard (the API accepts 5-30), the
+same futures for both decision-makers (CRN), percentile bands (10/25/50/75/90) of accumulated cost and of patients
+waiting, and the paired bootstrap difference at the end of the window. Check: cutting a run into 2-hour pieces
+gives exactly the same accumulated cost as one continuous run (6 futures from a day-20 state of scenario C,
+identical). This is a demonstration about one moment of one run; it does not replace the 50-run sealed
+comparisons and the dashboard says so next to every result.
+
+## 6.29 Sensitivity to the Two Most Influential Assumptions (v2.12)
+
+**Written before any run.** §6.6 and §6.22 planned this analysis and fixed its values; this section fixes
+what they left open.
+
+- **Question:** does the v3 result depend on the assumed off-service stay multiplier `m_os` or the assumed
+  deterioration hazard `h_det`?
+- **Settings, one changed at a time:** default (`m_os` 1.1, `h_det` 0.01/day); `m_os` 1.0; `m_os` 1.25; `h_det`
+  0.005; `h_det` 0.02. Interactions between the two are not tested.
+- **Policies:** the frozen v3 five-network vote and all five baselines. The agent is not retrained and the
+  baselines are not re-tuned, for any setting.
+- **Runs:** scenarios A-E x 50 new seeds (600,000-600,049, used once) x 6 policies x 5 settings = 7,500 episodes.
+  The default setting is included as the reference, which also makes it a replication of §6.27 on new seeds.
+- **Primary comparison:** J of v3 against Load-Balancing, paired bootstrap, Holm over all 25 (setting, scenario)
+  cells. Other baselines are descriptive.
+- **Reading fixed in advance:** the conclusion "v3 has lower cost in A and C" *holds* at a setting if both are
+  significantly lower after Holm; it is *weakened* if either loses significance; it is *reversed* if v3 is
+  significantly higher in either. Any scenario where v3 is significantly higher is reported.
+- **No selection follows from the result.** It is reported whatever it shows.
+
 ## 6.22 Experiment Matrix
 
 ### Primary
@@ -939,6 +1024,8 @@ Defaults live in `config/simulation_default.json`.
 6. That LLM explanations are accurate descriptions of the policy's reasoning (they are post-hoc text)
 7. That results generalise beyond the evaluated scenarios and parameter ranges
 8. That the analytical validation shows realism (it shows implementation correctness only)
+9. That attributions (§6.28) or the policy map explain *why* the agent is good, or that they are causal; they show what the network responded to
+10. That a single-state "possible futures" comparison, or the re-run of one test episode, is evidence beyond the sealed 50-run comparisons
 
 ## Claims We CAN Make (if the results support them)
 
@@ -949,10 +1036,19 @@ Defaults live in `config/simulation_default.json`.
 - The in-house PPO matches a reference implementation on standard and project tasks
 - Comparisons use CRN with paired, multiplicity-corrected statistics over 50 seeds and 5 independent PPO agents
 - All code, configurations and seeds are released for reproducibility
+- Any published test episode of the §6.27 final test can be re-simulated and compared with its stored result (exact match in all 13 comparisons made, §6.28)
+- For any logged decision of the final agent, the networks' vote, the Load-Balancing choice in the same state and attributions with a completeness check can be inspected (§6.28)
 
 ---
 
 ## Changelog
+
+### v2.12 — 2026-12-13 (sensitivity analysis; §6.29)
+- **Written before any run.** Specifies the sensitivity analysis planned since v2.0: one assumption changed at a time, the frozen v3 agent and all baselines, a new seed block (600,000-600,049). No earlier result changes.
+
+### v2.11 — 2026-10-31 (interpretability, reproduction and descriptive analyses; §6.28)
+- **Not pre-registered, and labelled as such.** Adds decision-level attribution, exact re-simulation of sealed test episodes, a descriptive map of the final agent's internal representation, condensed training curves and live possible-futures bands. No hypothesis tests, no performance claims, no sealed block touched; the experimental design and every earlier result are unchanged.
+- Records the decision not to display the critic's value (not calibrated in absolute terms) and extends the "claims we must not make" and "claims we can make" lists accordingly.
 
 ### v2.10 — 2026-10-28 (crisis-trained agent v3; §6.27)
 - **Pre-registered before any run.** Fine-tunes v2 with domain randomisation covering the crisis scenarios (disclosed: B-E become in-distribution for v3), selects between v2 and v3 on validation seeds across all scenarios, and tests once on a new fresh block (500,000-500,049).

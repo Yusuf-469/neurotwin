@@ -26,10 +26,13 @@ NeuroTwin simulates patient flow through an emergency department, medical and su
 
 ## Main findings (simulation, test seeds)
 
-- **PPO matches the best tuned rule, Load-Balancing:** no significant difference in overall cost in any scenario. It **beats** Priority, Trunk-Reservation, FCFS and the exact one-step optimiser in most scenarios, including stress it never trained on.
+Three generations of the agent, in order: **v1** (learned from scratch on normal days), **v2** (starts as a copy of Load-Balancing, then improved with RL) and **v3** (v2 plus training on varied days that include crises; the latest, and the website's default).
+
+- **The first agent (v1) matches the best tuned rule, Load-Balancing:** no significant difference in overall cost in any scenario. It **beats** Priority, Trunk-Reservation, FCFS and the exact one-step optimiser in most scenarios, including stress it never trained on.
 - The apparent validation advantage over Load-Balancing **disappeared on fresh test seeds**, a case of model-selection optimism.
 - **RL agent v2 beats Load-Balancing on normal days.** PPO initialised by imitating Load-Balancing, fine-tuned with RL, five agents voting: **8.5% lower cost** in the training scenario (Holm p = 0.0005) on a fresh, never-used seed block; ties in demand surge, staff shortage and bed loss; 3.5% higher under combined stress (not significant). Pure imitation alone was 58% worse than the rule, so the RL fine-tuning is what makes it beat its teacher. Pre-registered (RESEARCH.md v2.8); selection fixed before the one-time test.
-- **RL agent v3 (crisis-trained) beats Load-Balancing in two situations and loses in none:** −5.1% cost on normal days (Holm p = 0.024) and −5.3% under staff shortage (p = 0.0005) on a second fresh seed block; ties under demand surge, bed loss and combined stress. Crisis conditions are part of v3's training (disclosed). Pre-registered as RESEARCH.md v2.10.
+- **RL agent v3 (crisis-trained), first test: lower cost than Load-Balancing in two situations, only one of which repeated (next point):** −5.1% cost on normal days (Holm p = 0.024) and −5.3% under staff shortage (p = 0.0005) on a second fresh seed block; ties under demand surge, bed loss and combined stress. Crisis conditions are part of v3's training (disclosed). Pre-registered as RESEARCH.md v2.10.
+- **Sensitivity analysis: the normal-day gain repeats, the staff-shortage gain does not.** On a third block of new seeds v3 is 7.4% cheaper than Load-Balancing on normal days (Holm p = 0.0025), but only 2.9% cheaper under staff shortage (not significant). With one assumption changed at a time and no retraining, the normal-day gain holds in three of four settings. It disappears when an off-service stay is 25% longer instead of 10%, where v3 is also **8.0% worse** under bed loss. When deterioration is halved, the one-step optimiser has lower cost than v3 in three of five scenarios (descriptive). [Stage 7 §10](docs/stage7_analysis_report.md).
 - **Learned-policy failure mode:** one of five PPO agents collapsed (holding patients while beds emptied) in 2% of its stress episodes. No rule-based policy ever collapsed.
 - **A parameter-free safety guard fixes it:** forbidding HOLD while the ED is full (pre-registered, no retraining) cut collapses from 5 to 0 of 1,250 test episodes. The cost: +4.4% in the staff-shortage scenario; elsewhere no significant change, and the guarded agent still ties Load-Balancing.
 - **Under normal load, PPO learned a soft bed-reservation policy.** It holds more often as free beds run out, the threshold shape queueing theory predicts. Under unseen stress that structure disappears.
@@ -46,16 +49,17 @@ Full numbers, CIs and caveats are in the stage reports. One protocol amendment (
 neurotwin/
   simulation/     discrete-event engine, config, RNG streams, analytical validation
   digital_twin/   observable state, history, snapshots, warm-start pool
-  policies/       baselines, exact MIP, PPO policy wrapper, decision log
-  rl/             Gymnasium env, actions, features, in-house PPO (rl/ppo/)
-  experiments/    seeds, objective, tuning, training, evaluation, statistics, robustness
-  whatif/         counterfactual engine
+  policies/       baselines, exact MIP, PPO policy wrappers and ensemble, decision log, insight recorder
+  rl/             Gymnasium env, actions, features, in-house PPO (rl/ppo/), attribution (introspect.py)
+  experiments/    seeds, objective, tuning, training, evaluation, statistics, robustness,
+                  v2/v3 pipelines, policy map, training curves
+  whatif/         counterfactual engine, live race, possible-futures bands (fan.py)
   explanation/    post-hoc explanations (template + guarded LLM interface)
   api/            FastAPI backend
 dashboard/        Next.js + TypeScript dashboard
 config/           all model, policy, reward and PPO parameters (JSON)
 docs/             stage reports and committed result data (docs/data/)
-tests/            pytest suite (140 tests)
+tests/            pytest suite (183 tests; 181 in the fast subset)
 ```
 
 ## Setup
@@ -89,6 +93,25 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m neurotwin.experiments.ablations train --workers 8      # ~80 min
 & $py -m neurotwin.experiments.ablations evaluate
 ```
+
+The later agents and analyses (each sealed-block `test` step is one-time by design; seed blocks are listed in RESEARCH.md):
+
+```powershell
+& $py -m neurotwin.experiments.shield --workers 10               # safety guard (v2.7)
+& $py -m neurotwin.experiments.bc_ppo clone                      # v2: copy Load-Balancing,
+& $py -m neurotwin.experiments.bc_ppo finetune --workers 5       #     then fine-tune with PPO,
+& $py -m neurotwin.experiments.bc_ppo validate                   #     select on validation seeds,
+& $py -m neurotwin.experiments.bc_ppo test                       #     test once (fresh block 1)
+& $py -m neurotwin.experiments.final_eval --workers 10           # v2 against all baselines
+& $py -m neurotwin.experiments.v3 finetune --workers 5           # v3: crisis days (~45 min)
+& $py -m neurotwin.experiments.v3 validate
+& $py -m neurotwin.experiments.v3 test                           # fresh block 2; refuses a rerun
+& $py -m neurotwin.experiments.sensitivity --workers 10      # changed assumptions (~15 min; refuses a rerun)
+& $py -m neurotwin.experiments.policy_map                        # descriptive map (training seeds)
+& $py -m neurotwin.experiments.training_curves                   # condensed training logs
+```
+
+Any published test episode can also be re-simulated and compared with its stored value on the Results page ("Re-run any test result yourself") or through `POST /api/reproduce`.
 Seed ranges (training, validation, test) are disjoint and asserted in code (`neurotwin/experiments/seeds.py`). On Windows, keep parallel training at 8 workers or fewer: PyTorch's DLLs can exhaust the memory commit limit.
 
 ## Running the platform
@@ -104,8 +127,9 @@ docker run -p 7860:7860 neurotwin            # open http://localhost:7860  (demo
 .\.venv\Scripts\python.exe -m uvicorn neurotwin.api.app:app --port 8000   # API
 cd dashboard; npm install; npm run dev                                     # http://localhost:3000
 ```
-The five final PPO agents (`results/ppo/final_A/agent_*.pt`, 52 KB each) are committed. The
-dashboard's PPO policy uses agent 1; agent 0 has the documented collapse mode.
+The trained agents are committed (about 52 KB each): `results/ppo/final_A/` (v1), `results/ppo/bc_ppo/` (v2) and
+`results/ppo/v3/` (v3). The dashboard's default decision-maker is the v3 five-network vote; v1 in the dashboard
+is agent 1, because agent 0 has the documented collapse mode.
 
 ## Deploying for free
 
@@ -149,7 +173,9 @@ Never put keys in code or commit them. Explanations stay fact-checked against th
 
 ## Limitations
 
-- Model parameters are plausible assumptions, not estimates from real data.
+- Model parameters are plausible assumptions, not estimates from real data, and v3's advantage depends on them: it disappears when off-service stays are 25% longer.
 - The learned look-ahead is about half a day (γ = 0.95 per hour).
+- v3 trained on crisis conditions, so its crisis results show that a crisis-trained agent can beat the rules in crises, not that it generalises to unseen ones (v1 and v2 answer that).
+- Attributions, the policy map and "possible futures" are descriptive aids (RESEARCH.md §6.28), not evidence of causes or of performance.
 - Results hold only for the evaluated scenarios and parameter ranges.
 - The LLM explanation backend is implemented and tested, but no provider is connected.

@@ -314,10 +314,10 @@ Evaluate policy generalization and robustness under stress.
 - [x] Robustness degradation measured
 - [x] Ablations documented (if conducted)
 
-**Status: complete except the sensitivity analysis (2026-10-26).** See
+**Status: complete (2026-10-26; sensitivity analysis added 2026-12-13).** See
 `docs/stage7_analysis_report.md`: robustness, CRN, policy structure, ablations (K = 3, disclosed),
 PPO-DR and the λ-conditioned constrained PPO (RESEARCH.md v2.6; a negative result). The
-sensitivity analysis (off-service LOS multiplier, deterioration hazard) has **not** been run.
+sensitivity analysis (off-service LOS multiplier, deterioration hazard) is in §10 of that report.
 
 ---
 

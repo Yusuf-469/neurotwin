@@ -323,6 +323,35 @@ The dashboard's Results page now shows this final agent by default in chapters 1
 **Collapses:** 0 in 1,500 test episodes, for every policy.
 
 **Findings**
-1. **v3 beats the strongest rule significantly in two situations**, normal day and staff shortage, **and is not significantly worse in any**. Its point estimate is lower than Load-Balancing's in four of five situations.
+1. **v3 beats the strongest rule significantly in two situations**, normal day and staff shortage, **and is not significantly worse in any**. Its point estimate is lower than Load-Balancing's in four of five situations. *(Added 2026-12-13: on new seeds only the normal-day gain repeated; see §10.)*
 2. **Crisis training closed most of v2's crisis gap.** Staff shortage moved from a tie to a significant win. Under combined stress the gap fell from +3.5% (v2, first fresh block) to +1.6% (v3, second fresh block). The two blocks differ, so this comparison is indicative, not a paired test.
 3. **These crisis results are in-distribution for v3** and are reported as such.
+
+## 10. Sensitivity to the two most influential assumptions (v2.12, §6.29)
+**Command:** `python -m neurotwin.experiments.sensitivity --workers 10` (about 15 minutes; refuses a rerun). The output is in `docs/data/sensitivity/`.
+
+**Design** (written in RESEARCH.md §6.29 before the run; not committed beforehand, so the repository history does not prove the order)
+- One assumption changed at a time: the off-service stay multiplier `m_os` and the deterioration hazard `h_det`.
+- The v3 five-network vote is not retrained and the baselines are not re-tuned.
+- 50 new seeds (600,000–600,049) × 5 situations × 6 policies × 5 settings = 7,500 episodes.
+
+**v3 relative to Load-Balancing, cost J** (negative = v3 lower; bold = significant after Holm over all 25 cells)
+
+| Setting | 1 Normal day | 2 Demand surge | 3 Staff shortage | 4 Bed loss | 5 Everything at once |
+|---|---|---|---|---|---|
+| Default (`m_os` 1.1, `h_det` 0.01) | **−7.4%** | **−5.1%** | −2.9% | +1.4% | −0.1% |
+| `m_os` 1.0 | **−11.6%** | **−7.0%** | **−6.1%** | −2.5% | −2.0% |
+| `m_os` 1.25 | −1.7% | −1.3% | −1.5% | **+8.0%** | +1.7% |
+| `h_det` 0.005 | **−6.3%** | **−4.3%** | −1.2% | +2.5% | +2.6% |
+| `h_det` 0.02 | **−5.9%** | **−9.0%** | **−8.4%** | **−5.1%** | **−6.2%** |
+
+**Reading, by the rule fixed in §6.29** ("v3 has lower cost in situations 1 and 3"): it *holds* at `m_os` 1.0 and `h_det` 0.02, and is *weakened* at the default, at `m_os` 1.25 and at `h_det` 0.005. It is *reversed* at none.
+
+**Findings**
+1. **The normal-day gain is repeatable.** It is significant on this third seed block at the default, and in three of the four changed settings.
+2. **The staff-shortage gain did not repeat at the default setting:** −2.9%, 95% CI [−69.9, 4.8], p = 0.08 before correction, against −5.3% in §9. The §9 result stands as reported, but it should not be presented as established. Demand surge went the other way: −5.1% and significant here, not significant in §9.
+3. **The advantage depends on off-service placement being cheap.** At `m_os` 1.25 no situation shows a gain, and v3 is **8.0% worse under bed loss** (significant). v3 was trained at 1.1 only. A likely explanation, not tested, is that it overuses the other ward when that costs more.
+4. **Load-Balancing is not always the strongest rule.** With half the hazard the one-step optimiser (MIP) has lower mean cost than v3 in situations 2, 3 and 5, by 2 to 5% (descriptive, not tested). At the default it is 13 to 20% higher than v3.
+5. **Collapses** (more than 50 turned away per 100 arrivals) occur only at `h_det` 0.02, for v3 (6 of 250 episodes) and for rules such as Load-Balancing (11) and Priority (8). That setting overloads the hospital for every policy.
+
+**Limits:** interactions between the two assumptions were not tested, no agent was retrained, and all other assumptions stayed at their defaults.

@@ -12,6 +12,7 @@ TEST = range(200_000, 200_050)  # final evaluation, A-E
 CRN_INDEPENDENT = range(300_000, 300_050)  # §6.24 variance-reduction check only
 FRESH_TEST = range(400_000, 400_050)  # §6.26 one-time final test of the selected candidate
 FRESH_TEST_2 = range(500_000, 500_050)  # §6.27 one-time final test (crisis-trained agent)
+SENSITIVITY = range(600_000, 600_050)  # §6.29 one-time sensitivity analysis
 
 _ALL = {
     "train": TRAIN,
@@ -20,6 +21,7 @@ _ALL = {
     "crn_independent": CRN_INDEPENDENT,
     "fresh_test": FRESH_TEST,
     "fresh_test_2": FRESH_TEST_2,
+    "sensitivity": SENSITIVITY,
 }
 
 
