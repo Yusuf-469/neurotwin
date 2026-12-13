@@ -6,12 +6,14 @@ import FloorPlan from "@/components/FloorPlan";
 import FuturesFan from "@/components/FuturesFan";
 import { Icon, type IconName } from "@/components/icons";
 import LiveCharts from "@/components/LiveCharts";
+import LiveHospital3D from "@/components/LiveHospital3D";
 import RunVerdict from "@/components/RunVerdict";
 import { Reveal, SplitWords } from "@/components/motion";
 import { Segmented, TechDetails } from "@/components/ui";
 import Link from "next/link";
 import { ConditionsSliders, PolicySelect, SituationSelect, describe } from "@/components/setup";
 import { RunLost, ServerUnavailable, api, type Conditions, type DecisionRecord, type HistoryPoint, type HospitalState, type StateResponse } from "@/lib/api";
+import type { FloorProps } from "@/lib/floor";
 import { PRIORITY_COLORS, PRIORITY_NAMES, SCENARIO_INFO, SCENARIO_LABELS, UNIT_LABELS, policyMeta } from "@/lib/policies";
 
 // Live "control room": the animated floor plan is driven by the real simulation state; every
@@ -55,6 +57,8 @@ export default function SimulationPage() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>("6");
   const [tab, setTab] = useState<Tab>("trends");
+  const [plan, setPlan] = useState<"3d" | "2d">("3d");
+  const [no3d, setNo3d] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState("");
   const [server, setServer] = useState<Server>("checking");
@@ -274,6 +278,9 @@ export default function SimulationPage() {
     { k: "Wrong ward (total)", v: String(st.cumulative_off_service), icon: "split" },
   ];
 
+  const floor: FloorProps = { state: st, newDecisions: fresh.decisions, newDiversions: fresh.diversions, playing, hour: c.hh, tickMs: TICK_MS };
+  const show3d = plan === "3d" && !no3d;
+
   return (
     <div className="stack" style={{ gap: 16 }}>
       <Reveal>
@@ -365,19 +372,30 @@ export default function SimulationPage() {
       <div className="room">
         <Reveal kind="zoom">
           <section className="card plan-card">
-            <div className="plan-scroll">
-              <FloorPlan state={st} newDecisions={fresh.decisions} newDiversions={fresh.diversions} playing={playing}
-                hour={c.hh} tickMs={TICK_MS} />
+            <div className={`plan-scroll${show3d ? " is-3d" : ""}`}>
+              {show3d ? <LiveHospital3D {...floor} onUnavailable={() => setNo3d(true)} /> : <FloorPlan {...floor} />}
             </div>
-            <div className="swipe-hint"><Icon name="arrow" size={13} /> Swipe the floor plan sideways</div>
+            <div className="plan-switch">
+              {no3d ? <span className="muted">3D is not available in this browser, so this is the flat plan.</span>
+                : <Segmented options={[{ value: "3d", label: "3D model" }, { value: "2d", label: "Flat plan" }]} value={plan} onChange={setPlan} />}
+              {show3d && <span className="muted">Drag to turn. Pinch or Ctrl + scroll to zoom.</span>}
+            </div>
+            {!show3d && <div className="swipe-hint"><Icon name="arrow" size={13} /> Swipe the floor plan sideways</div>}
             <div className="plan-legend">
               <span><i className="lg-bed" style={{ background: "color-mix(in srgb, var(--series-1) 30%, var(--surface-1))", borderColor: "var(--series-1)" }} />occupied bed</span>
               <span><i className="lg-bed" style={{ background: "var(--bed-free)" }} />free bed</span>
-              <span><i className="lg-bed" style={{ background: "repeating-linear-gradient(45deg, var(--grid) 0 2px, transparent 2px 5px)", borderStyle: "dashed" }} />no nurse to staff it</span>
+              <span><i className="lg-bed" style={{ background: "repeating-linear-gradient(45deg, var(--grid) 0 2px, transparent 2px 5px)", borderStyle: "dashed" }} />no nurse to staff it{show3d && " (bare frame)"}</span>
               <span><i className="dot" style={{ background: PRIORITY_COLORS[1] }} />critical / very urgent</span>
               <span><i className="dot" style={{ background: PRIORITY_COLORS[3] }} />urgent</span>
               <span><i className="dot" style={{ background: PRIORITY_COLORS[4] }} />standard / planned</span>
               <span><i className="dot" style={{ background: "transparent", border: "2px dashed var(--violet)" }} />placed in the other ward</span>
+              {show3d && <>
+                <span><i className="dot" style={{ background: "var(--series-3)" }} />in ED: being treated</span>
+                <span><i className="dot" style={{ background: "var(--status-warning)" }} />in ED: waiting for a doctor</span>
+                <span><i className="dot" style={{ background: "var(--accent)" }} />in ED: needs a bed</span>
+                <span><i className="dot" style={{ background: "#fff", border: "1px solid var(--axis)" }} />doctor</span>
+                <span><i className="dot" style={{ background: "var(--teal)" }} />nurse</span>
+              </>}
             </div>
             {(!status || loading) && (
               <div className="plan-overlay">

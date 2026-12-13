@@ -18,7 +18,7 @@ NeuroTwin simulates patient flow through an emergency department, medical and su
 | RL | Gymnasium env (7 masked actions, semi-Markov reward); in-house PPO with γ^Δt GAE, checked against stable-baselines3 and MaskablePPO | [Stage 5](docs/stage5_rl_report.md) |
 | Evaluation | 2,500 test episodes; hierarchical paired bootstrap; Holm over 100 comparisons; protocol committed before the test run | [Stage 6](docs/stage6_evaluation_report.md) |
 | Robustness | Degradation index, CRN variance reduction, learned bed-reservation structure, ablations, domain randomisation, constrained PPO | [Stage 7](docs/stage7_analysis_report.md) |
-| Platform | What-if engine and live decision-maker race (identical patients for every competitor), post-hoc explanation layer with fact-check guard, FastAPI backend, Next.js dashboard with an animated live hospital | [Stages 8–11](docs/stage8_11_platform_report.md) |
+| Platform | What-if engine and live decision-maker race (identical patients for every competitor), post-hoc explanation layer with fact-check guard, FastAPI backend, Next.js dashboard with a live 3D hospital (WebGL2 renderer written from scratch, flat plan as fallback) | [Stages 8–11](docs/stage8_11_platform_report.md) |
 | Inside the agent | For any live RL decision: each voting network's action probabilities, what Load-Balancing would have done in the same state (consulted, never obeyed), and integrated-gradients attributions of the chosen-vs-runner-up logit margin with a completeness check. The critic's value is deliberately not shown (not calibrated in absolute terms) | `neurotwin/rl/introspect.py` |
 | Possible futures and reproduction | From any live moment, 16 shared random futures per decision-maker as percentile bands with a paired comparison; and any of the 1,500 runs of the final test re-simulated on the server and compared digit by digit with the published file | `neurotwin/whatif/fan.py`, `POST /api/reproduce` |
 | Map of what the agent learned | 3,000 real decisions placed by PCA of the latest agent's last hidden layer (training seeds only; descriptive). The main axis tracks crowding (38% of variance) and the agent's "keep beds free" choices sit on the crowded side | `neurotwin/experiments/policy_map.py` |
@@ -56,7 +56,7 @@ neurotwin/
   whatif/         counterfactual engine, live race, possible-futures bands (fan.py)
   explanation/    post-hoc explanations (template + guarded LLM interface)
   api/            FastAPI backend
-dashboard/        Next.js + TypeScript dashboard
+dashboard/        Next.js + TypeScript dashboard (tests: npm test)
 config/           all model, policy, reward and PPO parameters (JSON)
 docs/             stage reports and committed result data (docs/data/)
 tests/            pytest suite (183 tests; 181 in the fast subset)

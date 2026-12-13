@@ -8,7 +8,7 @@ export type IconName =
   | "chart" | "shield" | "flask" | "layers" | "eye" | "arrow" | "sparkle" | "pulse" | "sun"
   | "moon" | "play" | "pause" | "forward" | "lock" | "repeat" | "scale" | "target" | "file"
   | "cpu" | "trend" | "staff" | "door" | "fire" | "split" | "chat" | "wand" | "mirror" | "build"
-  | "info" | "hourglass" | "bolt" | "network" | "reset" | "flag";
+  | "info" | "plus" | "minus" | "hourglass" | "bolt" | "network" | "reset" | "flag";
 
 const P: Record<IconName, ReactNode> = {
   ambulance: <><path d="M3 7h10v9H3z" /><path d="M13 10h4l3 3v3h-7" /><circle cx="7" cy="17.5" r="1.8" /><circle cx="16.5" cy="17.5" r="1.8" /><path d="M8 9.5v3M6.5 11h3" /></>,
@@ -20,6 +20,8 @@ const P: Record<IconName, ReactNode> = {
   alert: <><path d="M12 3l9.5 17h-19z" /><path d="M12 10v4M12 17.2v.1" /></>,
   check: <path d="M4.5 12.5l5 5L19.5 7" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   chart: <><path d="M4 20V4M4 20h16" /><path d="M8 16v-4M12 16V8M16 16v-6" /></>,
   shield: <><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z" /><path d="M8.5 12l2.5 2.5 4.5-4.5" /></>,
   flask: <><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3" /><path d="M7 15h10" /></>,

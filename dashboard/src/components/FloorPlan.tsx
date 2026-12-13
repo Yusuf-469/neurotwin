@@ -10,14 +10,13 @@
 // so bed positions are assigned visually with a fixed-seed shuffle; counts are always exact.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { DecisionRecord, HospitalState } from "@/lib/api";
+import { ED_CAPACITY, advanceBeds, ease, isNight, mulberry, unstaffedBeds, type Beds, type FloorProps, type Unit } from "@/lib/floor";
 import { PRIORITY_COLORS, PRIORITY_NAMES, UNIT_COLORS, UNIT_LABELS } from "@/lib/policies";
 
 const W = 1200;
 const H = 660;
-const ED_CAPACITY = 30;
 
-interface WardGeom { unit: string; y0: number; y1: number; cols: number; bw: number; bh: number; px: number; py: number }
+interface WardGeom { unit: Unit; y0: number; y1: number; cols: number; bw: number; bh: number; px: number; py: number }
 const WARDS: WardGeom[] = [
   { unit: "MED", y0: 30, y1: 236, cols: 18, bw: 27, bh: 31, px: 36, py: 39 },
   { unit: "SURG", y0: 250, y1: 456, cols: 18, bw: 27, bh: 31, px: 36, py: 39 },
@@ -28,27 +27,12 @@ const WX1 = 1185;
 const CORR_X = 470;
 const BAY = { x: 146, y: 438, cols: 8, px: 34, py: 34 };
 
-type BedState = "occ" | "free";
-interface BedVisual { state: BedState; arrive?: number; leave?: boolean }
-
 const wardOf = (u: string) => WARDS.find((w) => w.unit === u)!;
 const doorY = (w: WardGeom) => (w.y0 + w.y1) / 2;
 function bedXY(w: WardGeom, i: number): [number, number] {
   const c = i % w.cols;
   const r = Math.floor(i / w.cols);
   return [520 + c * w.px, w.y0 + 44 + r * w.py];
-}
-
-/** Deterministic PRNG so bed choices are stable between renders. */
-function mulberry(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 interface Mover { id: number; pts: [number, number][]; color: string; start: number; dur: number; label: string; off: boolean }
@@ -72,20 +56,9 @@ function along(pts: [number, number][], k: number): [number, number] {
   }
   return pts[pts.length - 1];
 }
-const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
 
-interface Props {
-  state: HospitalState;
-  /** Decisions made since the previous frame (oldest first). */
-  newDecisions: DecisionRecord[];
-  newDiversions: number;
-  playing: boolean;
-  hour: number;
-  tickMs: number;
-}
-
-export default function FloorPlan({ state, newDecisions, newDiversions, playing, hour, tickMs }: Props) {
-  const beds = useRef<Record<string, BedVisual[]>>({});
+export default function FloorPlan({ state, newDecisions, newDiversions, playing, hour, tickMs }: FloorProps) {
+  const beds = useRef<Beds | null>(null);
   const rng = useRef(mulberry(20261027));
   const [movers, setMovers] = useState<Mover[]>([]);
   const [ambulances, setAmbulances] = useState<Ambulance[]>([]);
@@ -98,49 +71,16 @@ export default function FloorPlan({ state, newDecisions, newDiversions, playing,
   if (state.time !== lastStateTime.current) {
     const first = lastStateTime.current < 0;
     lastStateTime.current = state.time;
-    const spawned: Mover[] = [];
-    const spread = Math.max(400, tickMs - MOVE_MS);
-    const placements = newDecisions.filter((d) => d.action === "PLACE" && d.unit).slice(-28);
-    for (const w of WARDS) {
-      const n = Math.max(state.physical_beds[w.unit] ?? 0, state.occupied[w.unit] ?? 0);
-      let arr = beds.current[w.unit] ?? [];
-      if (arr.length !== n) arr = Array.from({ length: n }, (_, i) => arr[i] ?? { state: "free" as BedState });
-      arr = arr.map((b) => ({ state: b.state }));
-      const target = state.occupied[w.unit] ?? 0;
-      const occIdx = () => arr.map((b, i) => (b.state === "occ" ? i : -1)).filter((i) => i >= 0);
-      const freeIdx = () => arr.map((b, i) => (b.state === "free" ? i : -1)).filter((i) => i >= 0);
-      let occ = occIdx();
-      while (occ.length > target) { // discharges
-        const i = occ[Math.floor(rng.current() * occ.length)];
-        arr[i] = { state: "free", leave: !first };
-        occ = occIdx();
-      }
-      const arrivedBeds: number[] = [];
-      while (occ.length < target) { // admissions
-        const free = freeIdx();
-        const i = free[Math.floor(rng.current() * free.length)];
-        arr[i] = { state: "occ" };
-        arrivedBeds.push(i);
-        occ = occIdx();
-      }
-      if (!first) {
-        const mine = placements.filter((d) => d.unit === w.unit);
-        mine.forEach((d, j) => {
-          const bed = arrivedBeds[j] ?? occ[Math.floor(rng.current() * Math.max(1, occ.length))] ?? 0;
-          const [bx, by] = bedXY(w, bed);
-          const dest: [number, number] = [bx + w.bw / 2, by + w.bh / 2];
-          let start: [number, number] = [BAY.x + 120, BAY.y + 60];
-          if (d.request_type === "step_down") start = [WX0 + 30, doorY(wardOf("ICU"))];
-          if (d.request_type === "escalation") start = [WX0 + 30, doorY(wardOf(d.primary_unit === "SURG" ? "SURG" : "MED"))];
-          const delay = (placements.indexOf(d) / Math.max(1, placements.length)) * spread;
-          const pts: [number, number][] = [start, [CORR_X, start[1]], [CORR_X, doorY(w)], [WX0 + 14, doorY(w)], dest];
-          spawned.push({ id: nextId.current++, pts, color: PRIORITY_COLORS[d.priority ?? 5], start: now + delay, dur: MOVE_MS,
-            label: `${PRIORITY_NAMES[d.priority ?? 5]} → ${UNIT_LABELS[w.unit]}`, off: !!d.off_service });
-          if (j < arrivedBeds.length) arr[arrivedBeds[j]] = { state: "occ", arrive: delay + MOVE_MS };
-        });
-      }
-      beds.current[w.unit] = arr;
-    }
+    const next = advanceBeds(beds.current, state, newDecisions, rng.current, Math.max(400, tickMs - MOVE_MS), MOVE_MS);
+    beds.current = next.beds;
+    const spawned: Mover[] = next.placements.map((p) => {
+      const w = wardOf(p.unit);
+      const [bx, by] = bedXY(w, p.bed);
+      const start: [number, number] = p.from === "ED" ? [BAY.x + 120, BAY.y + 60] : [WX0 + 30, doorY(wardOf(p.from))];
+      const pts: [number, number][] = [start, [CORR_X, start[1]], [CORR_X, doorY(w)], [WX0 + 14, doorY(w)], [bx + w.bw / 2, by + w.bh / 2]];
+      return { id: nextId.current++, pts, color: PRIORITY_COLORS[p.priority], start: now + p.delay, dur: MOVE_MS,
+        label: `${PRIORITY_NAMES[p.priority]} → ${UNIT_LABELS[p.unit]}`, off: p.off };
+    });
     if (spawned.length) setTimeout(() => setMovers((m) => [...m, ...spawned]), 0);
     if (!first) {
       const amb: Ambulance[] = [];
@@ -170,7 +110,7 @@ export default function FloorPlan({ state, newDecisions, newDiversions, playing,
     () => [...state.waiting_requests].sort((a, b) => a.priority - b.priority || a.created_at - b.created_at),
     [state.waiting_requests],
   );
-  const night = hour < 7 || hour >= 20;
+  const night = isNight(hour);
   const edFull = state.ed_count >= ED_CAPACITY;
   const t = typeof performance !== "undefined" ? performance.now() : 0;
 
@@ -253,13 +193,10 @@ export default function FloorPlan({ state, newDecisions, newDiversions, playing,
 
       {/* wards */}
       {WARDS.map((w) => {
-        const arr = beds.current[w.unit] ?? [];
+        const arr = beds.current?.[w.unit] ?? [];
         const staffed = state.staffed_capacity[w.unit] ?? 0;
         const occupied = state.occupied[w.unit] ?? 0;
-        // Free beds beyond the staffed capacity have no nurse: draw the highest-index free beds as unstaffed.
-        const freeIdx = arr.map((b, i) => (b.state === "free" ? i : -1)).filter((i) => i >= 0);
-        const nUnstaffed = Math.max(0, arr.length - Math.max(staffed, occupied));
-        const unstaffed = new Set(freeIdx.slice(freeIdx.length - nUnstaffed));
+        const unstaffed = unstaffedBeds(arr, staffed, occupied);
         const color = UNIT_COLORS[w.unit];
         return (
           <g key={w.unit}>

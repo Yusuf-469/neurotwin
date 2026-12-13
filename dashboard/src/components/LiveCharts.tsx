@@ -1,12 +1,13 @@
 "use client";
 
+import { memo, useEffect, useState } from "react";
 import {
   Area, AreaChart, CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import type { HistoryPoint } from "@/lib/api";
 import { UNIT_COLORS, UNIT_LABELS } from "@/lib/policies";
 import { Card, Legend, useViewToggle } from "./ui";
-import { liveDot } from "./motion";
+import { liveDot, usePlace } from "./motion";
 
 interface Props {
   history: HistoryPoint[];
@@ -28,7 +29,15 @@ const tooltipStyle = {
   cursor: { stroke: "var(--axis)", strokeWidth: 1 },
 };
 
+/** Redraws only while on screen: a hidden chart redrawing every tick made the hospital view stutter. */
 export default function LiveCharts({ history, warmupHours }: Props) {
+  const [ref, place] = usePlace<HTMLDivElement>("200px 0px 200px 0px");
+  const [shown, setShown] = useState(history);
+  useEffect(() => { if (place === "in") setShown(history); }, [place, history]);
+  return <div ref={ref}><Charts history={shown} warmupHours={warmupHours} /></div>;
+}
+
+const Charts = memo(function Charts({ history, warmupHours }: Props) {
   const [occTable, occToggle] = useViewToggle();
   const [qTable, qToggle] = useViewToggle();
   const warmDay = warmupHours / 24;
@@ -116,4 +125,4 @@ export default function LiveCharts({ history, warmupHours }: Props) {
       </Card>
     </div>
   );
-}
+});

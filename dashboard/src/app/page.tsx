@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import HeroScene from "@/components/HeroScene";
+import HospitalStory from "@/components/HospitalStory";
 import { Icon, type IconName } from "@/components/icons";
 import { startTour } from "@/components/GuidedTour";
 import ArchitectureMap from "@/components/ArchitectureMap";
@@ -136,67 +136,42 @@ export default function Overview() {
   return (
     <div>
       {/* ------------------------------------------------------------------ hero */}
-      <Scene className="hero-scene">
-        <div className="hero2">
-          <span className="blob b1" /><span className="blob b2" /><span className="blob b3" />
-          <div className="hero2-grid">
-            <div>
-              <Reveal><span className="pill"><span className="badge">Research</span> Reinforcement learning × hospital operations</span></Reveal>
-              <Reveal delay={80}>
-                <h1><SplitWords text="Who gets the next hospital bed?" /><br /><SplitWords text="Can a learning agent decide better?" delay={330} wordClass="gradient-text" /></h1>
-              </Reveal>
-              <Reveal delay={160}>
-                <p className="lead">
-                  A virtual hospital where a reinforcement-learning agent, built from scratch, competes with hand-tuned
-                  rules and an optimiser to place every patient. Identical patients, normal days and crises.
-                </p>
-                <p className="hero-ticker"><span className="mono">TESTED ON</span>
-                  <Rotator items={["A normal day", "A demand surge", "A staff shortage", "Bed loss", "Everything at once"]} /></p>
-              </Reveal>
-              <Reveal delay={240}>
-                <div className="row">
-                  <Link href="/simulation/?demo=1" className="btn lg glow"><Icon name="play" size={16} /> Watch it live <span className="arrow"><Icon name="arrow" size={16} /></span></Link>
-                  <Link href="/experiments/" className="btn lg ghost"><Icon name="chart" size={16} /> See the results</Link>
-                  <button type="button" className="btn lg ghost" onClick={startTour}><Icon name="flag" size={16} /> 90-second tour</button>
-                  <span className="pill" title="Backend status">
-                    <i className={`live-dot${online === false ? " off" : online === null ? " wait" : ""}`} />
-                    {online ? "Simulator online" : online === false ? "Simulator waking up / offline" : "Connecting…"}
-                  </span>
-                </div>
-              </Reveal>
-            </div>
-            <Reveal kind="zoom" delay={200}><HeroScene /></Reveal>
+      <HospitalStory>
+        <Reveal><span className="pill"><span className="badge">Research</span> Reinforcement learning × hospital operations</span></Reveal>
+        <Reveal delay={80}>
+          <h1><SplitWords text="Who gets the next hospital bed?" /><br /><SplitWords text="Can a learning agent decide better?" delay={330} wordClass="gradient-text" /></h1>
+        </Reveal>
+        <Reveal delay={160}>
+          <p className="lead">
+            A virtual hospital where a reinforcement-learning agent, built from scratch, competes with hand-tuned
+            rules and an optimiser to place every patient. Identical patients, normal days and crises.
+          </p>
+          <p className="hero-ticker"><span className="mono">TESTED ON</span>
+            <Rotator items={["A normal day", "A demand surge", "A staff shortage", "Bed loss", "Everything at once"]} /></p>
+        </Reveal>
+        <Reveal delay={240}>
+          <div className="row">
+            <Link href="/simulation/?demo=1" className="btn lg glow"><Icon name="play" size={16} /> Watch it live <span className="arrow"><Icon name="arrow" size={16} /></span></Link>
+            <Link href="/experiments/" className="btn lg ghost"><Icon name="chart" size={16} /> See the results</Link>
+            <button type="button" className="btn lg ghost" onClick={startTour}><Icon name="flag" size={16} /> 90-second tour</button>
+            <span className="pill" title="Backend status">
+              <i className={`live-dot${online === false ? " off" : online === null ? " wait" : ""}`} />
+              {online ? "Simulator online" : online === false ? "Simulator waking up / offline" : "Connecting…"}
+            </span>
           </div>
-          <Reveal delay={300}>
-            <div className="ribbon">
-              <div><div className="num"><CountUp value={2500} /></div><div className="lbl">test episodes simulated</div></div>
-              <div><div className="num"><CountUp value={6} /></div><div className="lbl">decision-makers compared</div></div>
-              <div><div className="num"><CountUp value={5} /></div><div className="lbl">situations: a normal day and 4 crises</div></div>
-              <div><div className="num"><CountUp value={3} />M</div><div className="lbl">training decisions per agent</div></div>
-            </div>
-          </Reveal>
-        </div>
-      </Scene>
+        </Reveal>
+      </HospitalStory>
 
-      {/* ------------------------------------------------------------------ problem */}
+      {/* ------------------------------------------------------------------ in numbers, and the parts */}
       <Scene>
-        <Reveal><SectionHeader kicker="The problem" title="Three decisions hospitals make every hour"
-          lead="When beds are scarce, every choice has a cost somewhere else." /></Reveal>
-        <div className="grid grid-3">
-          {([
-            { icon: "ambulance", tone: "red", title: "Who goes first?", text: "A critical patient, or the one who has waited six hours?" },
-            { icon: "hospital", tone: "", title: "Which ward?", text: "Only surgical beds are free for a medical patient. Place now, or wait?" },
-            { icon: "bed", tone: "green", title: "Keep a bed free?", text: "Fill every bed now, or hold one for the next ambulance?" },
-          ] as { icon: IconName; tone: string; title: string; text: string }[]).map((f, i) => (
-            <Reveal key={f.title} delay={i * 120}>
-              <div className="card lift feature" style={{ height: "100%" }}>
-                <div className={`icon-badge ${f.tone}`}><Icon name={f.icon} size={24} /></div>
-                <h3>{f.title}</h3>
-                <p>{f.text}</p>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <Reveal delay={300}>
+          <div className="ribbon">
+            <div><div className="num"><CountUp value={2500} /></div><div className="lbl">test episodes simulated</div></div>
+            <div><div className="num"><CountUp value={6} /></div><div className="lbl">decision-makers compared</div></div>
+            <div><div className="num"><CountUp value={5} /></div><div className="lbl">situations: a normal day and 4 crises</div></div>
+            <div><div className="num"><CountUp value={3} />M</div><div className="lbl">training decisions per agent</div></div>
+          </div>
+        </Reveal>
         <Reveal>
           <div style={{ marginTop: 34 }}>
             <SectionHeader kicker="Under the hood" title="How the parts fit together"

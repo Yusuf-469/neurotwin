@@ -13,12 +13,12 @@ interface Step { page: string; query?: string; selector: string; title: string; 
 
 // Captions state only results shown elsewhere on the site.
 const STEPS: Step[] = [
-  { page: "/", selector: ".hero2 h1", title: "The question",
+  { page: "/", selector: ".story h1", title: "The question",
     text: "A virtual hospital decides who gets the next bed. A reinforcement-learning agent, built from scratch, competes with hand-tuned rules and an optimiser on identical patients." },
   { page: "/", selector: ".arch", title: "Ten parts, built and tested",
     text: "Simulator, digital twin, decision-makers, training, statistics, explanations, API and this website. Click any part for its code and tests." },
-  { page: "/simulation/", query: "?demo=1", selector: ".floorplan", title: "A live run",
-    text: "This hospital is being simulated on the server right now. Every dot is a patient, and every placement is decided by the RL agent." },
+  { page: "/simulation/", query: "?demo=1", selector: ".plan-scroll", title: "A live run",
+    text: "This hospital is being simulated on the server right now. Every figure is a patient or a member of staff, and every placement is decided by the RL agent." },
   { page: "/simulation/", query: "?demo=1", selector: ".tabs", title: "Look inside the agent",
     text: "Open any decision to see how the five networks voted, what the best rule would have done, and which inputs tipped the choice. Or play out possible futures from this moment." },
   { page: "/race/", selector: "main .card", title: "A fair race",
@@ -107,7 +107,7 @@ export default function GuidedTour() {
     width: Math.min(rect.width + 2 * PAD, (typeof window !== "undefined" ? window.innerWidth : 1200) - 16),
     height: Math.min(rect.bottom + PAD, vh - 8) - Math.max(8, rect.top - PAD),
   };
-  const captionBelow = !hole || hole.top + hole.height < vh * 0.62;
+  const captionBelow = !hole || vh - hole.top - hole.height >= hole.top;
 
   return (
     <div className="tour" role="dialog" aria-modal="false" aria-label={`Guided tour, step ${step + 1} of ${STEPS.length}`}>
